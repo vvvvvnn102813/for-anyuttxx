@@ -1,56 +1,124 @@
-// Настройка Canvas
 
 const canvas = document.querySelector("#flowerCanvas");
-let ctx = canvas.getContext("2d");
+const ctx = canvas.getContext("2d");
 
-function resizeCanvas() {
-    const dpr = Math.min(
-    window.devicePixelRatio || 1,
-    window.innerWidth <= 768 ? 1.5 : 2
-);
-
-    canvas.width = canvas.clientWidth * dpr;
-    canvas.height = canvas.clientHeight * dpr;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-
-// Символы и цвета
+const FRAME_COUNT = 8;
+const RES = 2;
 
 const flowerSymbols = [
     "10", "13", "28", "A", "V", "MISSYOU", "LOVE"
 ];
 
 const pinkColors = [
-    "#481027",
-    "#822044",
-    "#bc3969",
-    "#df608c",
-    "#f48eaf",
-    "#ffc1d6"
+    "#481027", "#822044", "#bc3969",
+    "#df608c", "#f48eaf", "#ffc1d6"
 ];
 
 const whiteColors = [
-    "#4a4048",
-    "#857580",
-    "#b5a5ae",
-    "#dfcfd7",
-    "#fff0f6",
-    "#ffffff"
+    "#4a4048", "#857580", "#b5a5ae",
+    "#dfcfd7", "#fff0f6", "#ffffff"
 ];
 
 const greenColors = [
-    "#12351c",
-    "#245c32",
-    "#398747",
-    "#62b568",
-    "#9bd18b"
+    "#12351c", "#245c32", "#398747",
+    "#62b568", "#9bd18b"
 ];
 
-// Создание лепестка
-function getAnimatedSymbol(index) {
+const flowers = [
+    { x: -110, y: -125, size: 0.65, colors: whiteColors },
+    { x: 0, y: -165, size: 0.85, colors: pinkColors },
+    { x: 110, y: -120, size: 0.7, colors: pinkColors },
+    { x: -155, y: -45, size: 0.8, colors: pinkColors },
+    { x: -50, y: -65, size: 0.9, colors: whiteColors },
+    { x: 65, y: -60, size: 0.9, colors: pinkColors },
+    { x: 155, y: -35, size: 0.75, colors: whiteColors },
+    { x: -65, y: 30, size: 0.85, colors: pinkColors },
+    { x: 65, y: 35, size: 0.8, colors: whiteColors }
+];
 
-    const frame = symbolFrame;
+const petals = [
+    [-58, 12, 30, 32, -1.05, 3],
+    [58, 12, 30, 32, 1.05, 4],
+    [-42, 38, 32, 24, -0.85, 4],
+    [42, 38, 32, 24, 0.85, 3],
+    [-20, 49, 28, 20, -0.40, 2],
+    [20, 49, 28, 20, 0.40, 3],
+
+    [-35, -30, 25, 38, -0.65, 2],
+    [-12, -43, 26, 35, -0.20, 3],
+    [18, -40, 25, 38, 0.25, 4],
+    [42, -25, 25, 35, 0.70, 3],
+
+    [-50, 0, 27, 35, -0.90, 3],
+    [-23, -10, 28, 38, -0.40, 4],
+    [5, -15, 25, 36, 0.10, 2],
+    [30, -5, 28, 36, 0.45, 4],
+    [52, 5, 25, 32, 0.90, 3],
+
+    [-36, 25, 30, 28, -0.65, 4],
+    [-10, 30, 29, 30, -0.20, 3],
+    [20, 28, 30, 29, 0.35, 5],
+    [40, 22, 27, 28, 0.65, 4],
+    [0, 43, 30, 20, 0.05, 3]
+];
+
+const leaves = [
+    [-33, 120, 110, 22, -2.95],
+    [-61, 65, 120, 25, -2.8],
+    [-10, 175, 85, 18, -2.9],
+
+    [61, 120, 110, 22, -0.2],
+    [85, 65, 120, 25, -0.35],
+    [32, 175, 85, 18, -0.25],
+
+    [13, 110, 70, 15, -2.3],
+    [15, 75, 75, 17, -0.85],
+    [12, 15, 65, 15, -2.5],
+    [9, -10, 60, 14, -0.65]
+];
+
+const stemDuration = 2000;
+const leafDuration = 2000;
+const flowerDuration = 3000;
+
+const flowerTouches = new Map();
+const flowerHitAreas = [];
+
+let sceneWidth = 0;
+let sceneHeight = 0;
+let sceneScale = 1;
+
+let animationStart = 0;
+let lastRenderTime = 0;
+let ready = false;
+
+let pinkTextures = [];
+let whiteTextures = [];
+let leafTextures = [];
+let stemTextures = [];
+let messageTextures = [];
+
+let preparationVersion = 0;
+
+
+// ============================
+// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+// ============================
+
+function clamp(value) {
+    return Math.max(0, Math.min(1, value));
+}
+
+function stableRandom(index) {
+
+    const value = Math.sin(
+        index * 127.1 + 311.7
+    ) * 43758.5453;
+
+    return value - Math.floor(value);
+}
+
+function getSymbol(index, frame) {
 
     const value = Math.sin(
         index * 127.1 + frame * 311.7
@@ -62,98 +130,96 @@ function getAnimatedSymbol(index) {
         Math.floor(random * flowerSymbols.length)
     ];
 }
-const petalCache = new Map();
-const glyphCache = new Map();
 
-function drawCachedGlyph(symbol, x, y, color, fontSize) {
+function createTexture(width, height) {
 
-    const key = `${symbol}_${color}_${fontSize}`;
+    const image = document.createElement("canvas");
 
-    let texture = glyphCache.get(key);
+    image.width = Math.ceil(width * RES);
+    image.height = Math.ceil(height * RES);
 
-    if (!texture) {
+    const g = image.getContext("2d");
 
-        const glyphCanvas = document.createElement("canvas");
-        const glyphCtx = glyphCanvas.getContext("2d");
+    g.scale(RES, RES);
 
-        const font = `bold ${fontSize}px monospace`;
+    return {
+        image,
+        g,
+        width: image.width / RES,
+        height: image.height / RES
+    };
+}
 
-        glyphCtx.font = font;
+function resizeCanvas() {
 
-        const width = Math.ceil(
-            glyphCtx.measureText(symbol).width
-        ) + 4;
+    const mobile = window.innerWidth <= 768;
 
-        const height = fontSize * 2 + 4;
+    const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        mobile ? 1.5 : 2
+    );
 
-        glyphCanvas.width = width * 2;
-        glyphCanvas.height = height * 2;
+    sceneWidth = canvas.clientWidth;
+    sceneHeight = canvas.clientHeight;
 
-        glyphCtx.scale(2, 2);
+    canvas.width = Math.round(sceneWidth * dpr);
+    canvas.height = Math.round(sceneHeight * dpr);
 
-        glyphCtx.font = font;
-        glyphCtx.textAlign = "center";
-        glyphCtx.textBaseline = "middle";
-        glyphCtx.fillStyle = color;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        glyphCtx.fillText(
-            symbol,
-            width / 2,
-            height / 2
-        );
-
-        texture = {
-            canvas: glyphCanvas,
-            width,
-            height
-        };
-
-        glyphCache.set(key, texture);
-    }
-
-    ctx.drawImage(
-        texture.canvas,
-        x - texture.width / 2,
-        y - texture.height / 2,
-        texture.width,
-        texture.height
+    sceneScale = Math.max(
+        0.01,
+        Math.min(
+            1.25,
+            (sceneWidth - 24) / 480,
+            sceneHeight / 650
+        )
     );
 }
-let symbolFrame = 0;
-function renderPetal(x, y, width, height, rotation, color) {
-    ctx.save();
 
-    ctx.translate(x, y);
-    ctx.rotate(rotation);
 
-    ctx.beginPath();
+// ============================
+// СОЗДАНИЕ ЛЕПЕСТКОВ
+// ============================
 
-    ctx.moveTo(0, height);
+function renderPetal(
+    g, x, y, width, height,
+    rotation, color, frame
+) {
 
-    ctx.bezierCurveTo(
+    g.save();
+
+    g.translate(x, y);
+    g.rotate(rotation);
+
+    g.beginPath();
+
+    g.moveTo(0, height);
+
+    g.bezierCurveTo(
         -width * 0.7, height * 0.65,
         -width * 1.5, -height * 0.6,
         -width * 0.5, -height * 0.9
     );
 
-    ctx.quadraticCurveTo(
+    g.quadraticCurveTo(
         0, -height * 1.25,
         width * 0.5, -height * 0.9
     );
 
-    ctx.bezierCurveTo(
+    g.bezierCurveTo(
         width * 1.5, -height * 0.6,
         width * 0.7, height * 0.65,
         0, height
     );
 
-    ctx.closePath();
+    g.closePath();
 
-    ctx.fillStyle = "black";
-    ctx.fill();
-    ctx.clip();
+    g.fillStyle = "black";
+    g.fill();
+    g.clip();
 
-    const gradient = ctx.createLinearGradient(
+    const gradient = g.createLinearGradient(
         0, -height,
         0, height
     );
@@ -162,11 +228,11 @@ function renderPetal(x, y, width, height, rotation, color) {
     gradient.addColorStop(0.45, color);
     gradient.addColorStop(1, "#000000");
 
-    ctx.fillStyle = gradient;
+    g.fillStyle = gradient;
 
-    ctx.font = "5px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    g.font = "5px monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
 
     const count = Math.round(width * height / 12);
 
@@ -175,339 +241,313 @@ function renderPetal(x, y, width, height, rotation, color) {
         const angle = i * 2.399963;
         const distance = Math.sqrt(i / count);
 
-        const px = Math.cos(angle) * distance * width;
-        const py = Math.sin(angle) * distance * height;
+        const px =
+            Math.cos(angle) * distance * width;
 
-       const symbol = getAnimatedSymbol(i);
-        ctx.fillText(symbol, px, py);
+        const py =
+            Math.sin(angle) * distance * height;
+
+        g.fillText(
+            getSymbol(i, frame),
+            px,
+            py
+        );
     }
 
-    ctx.restore();
+    g.restore();
 }
-function drawPetalTest(
-    x,
-    y,
-    width,
-    height,
-    rotation,
-    color,
-    spread = 1
+
+
+// ============================
+// ГОТОВЫЕ ТЕКСТУРЫ ПИОНОВ
+// ============================
+
+function createFlowerTexture(colors, frame) {
+
+    const texture = createTexture(240, 240);
+
+    const g = texture.g;
+
+    g.translate(120, 120);
+
+    for (const petal of petals) {
+
+        const [x, y, w, h, angle, color] = petal;
+
+        renderPetal(
+            g,
+            x,
+            y,
+            w,
+            h,
+            angle,
+            colors[color],
+            frame
+        );
+    }
+
+    return texture;
+}
+
+function drawFlower(
+    x, y, size, colors,
+    opening, tilt, frame
 ) {
 
-    const key = `${width}_${height}_${color}_${symbolFrame}`;
+    if (opening <= 0) return;
 
-if (petalCache.size >= 400 && !petalCache.has(key)) {
-    const oldestKey = petalCache.keys().next().value;
-    petalCache.delete(oldestKey);
-}
+    const textures = colors === pinkColors
+        ? pinkTextures
+        : whiteTextures;
 
-    let texture = petalCache.get(key);
+    const texture = textures[frame];
 
-    if (!texture) {
+    if (!texture) return;
 
-        const textureCanvas = document.createElement("canvas");
-
-        const resolution = window.innerWidth <= 768
-    ? 1.5
-    : 2;
-
-        const paddingX = Math.ceil(width * 1.6 + 20);
-        const paddingY = Math.ceil(height * 1.4 + 20);
-
-        textureCanvas.width = paddingX * 2 * resolution;
-        textureCanvas.height = paddingY * 2 * resolution;
-
-        const mainCtx = ctx;
-
-        try {
-
-            ctx = textureCanvas.getContext("2d");
-
-            ctx.scale(resolution, resolution);
-
-            renderPetal(
-                paddingX,
-                paddingY,
-                width,
-                height,
-                0,
-                color
-            );
-
-        } finally {
-
-            ctx = mainCtx;
-
-        }
-
-        texture = {
-            canvas: textureCanvas,
-            width: paddingX * 2,
-            height: paddingY * 2
-        };
-
-        petalCache.set(key, texture);
-    }
+    const spread = 0.25 + opening * 0.75;
 
     ctx.save();
 
     ctx.translate(x, y);
-ctx.rotate(rotation);
-ctx.scale(spread, spread);
+    ctx.scale(size, size);
 
-ctx.drawImage(
-        texture.canvas,
-        -texture.width / 2,
-        -texture.height / 2,
+    ctx.translate(0, 55);
+    ctx.rotate(tilt);
+
+    ctx.scale(spread, spread);
+
+    ctx.translate(0, -55);
+
+    ctx.drawImage(
+        texture.image,
+        -120,
+        -120,
+        240,
+        240
+    );
+
+    ctx.restore();
+}
+
+
+// ============================
+// ГОТОВЫЕ ТЕКСТУРЫ ЛИСТЬЕВ
+// ============================
+
+function createLeafTexture(leaf, frame) {
+
+    const length = leaf[2] * sceneScale;
+    const width = leaf[3] * sceneScale;
+    const rotation = leaf[4];
+
+    const padding = 24;
+    const originY = width + 24;
+
+    const texture = createTexture(
+        length + padding * 2,
+        originY * 2
+    );
+
+    const g = texture.g;
+
+    g.translate(padding, originY);
+
+    g.font = "bold 5px monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+
+    for (let i = 0; i < 180; i++) {
+
+        const t = stableRandom(
+            i + rotation * 1000
+        );
+
+        const px = t * length;
+
+        const leafWidth =
+            Math.sin(t * Math.PI) * width;
+
+        const py = (
+            stableRandom(
+                i + 500 + rotation * 1000
+            ) * 2 - 1
+        ) * leafWidth
+            - Math.sin(t * Math.PI) * 10;
+
+        const colorIndex = Math.floor(
+            stableRandom(
+                i + 700 + rotation * 1000
+            ) * greenColors.length
+        );
+
+        g.fillStyle = greenColors[colorIndex];
+
+        g.fillText(
+            getSymbol(i + rotation * 1000, frame),
+            px,
+            py
+        );
+    }
+
+    texture.originX = padding;
+    texture.originY = originY;
+
+    return texture;
+}
+
+function drawLeaf(index, x, y, progress, elapsed, frame) {
+
+    if (progress <= 0) return;
+
+    const texture = leafTextures[index][frame];
+
+    const rotation = leaves[index][4];
+
+    const wind = Math.sin(
+        elapsed / 1400 + x * 0.015
+    ) * 0.055;
+
+    ctx.save();
+
+    ctx.translate(x, y);
+
+    ctx.rotate(rotation + wind * progress);
+
+    ctx.scale(progress, progress);
+
+    ctx.drawImage(
+        texture.image,
+        -texture.originX,
+        -texture.originY,
         texture.width,
         texture.height
     );
 
     ctx.restore();
 }
-// Создание пиона
 
-function drawPeonyTest(
-    centerX,
-    centerY,
-    size,
-    colors,
-    opening = 1,
-    tilt = 0
-) {
 
-    ctx.save();
+// ============================
+// ГОТОВЫЕ ТЕКСТУРЫ СТЕБЛЕЙ
+// ============================
 
-    ctx.translate(centerX, centerY);
-    ctx.scale(size, size);
+function createStemTexture(flower, frame) {
 
-    ctx.translate(0, 55);
-    ctx.rotate(tilt);
-    ctx.translate(0, -55);
+    const dx = flower.x * sceneScale;
 
-    const petals = [
+    const dy = (
+        flower.y + 55 * flower.size - 230
+    ) * sceneScale;
 
-        // Внешние лепестки
+    const padding = 24;
 
-        [-58, 12, 30, 32, -1.05, 3],
-        [58, 12, 30, 32, 1.05, 4],
-        [-42, 38, 32, 24, -0.85, 4],
-        [42, 38, 32, 24, 0.85, 3],
-        [-20, 49, 28, 20, -0.40, 2],
-        [20, 49, 28, 20, 0.40, 3],
+    const minX = Math.min(0, dx) - padding;
+    const maxX = Math.max(0, dx) + padding + 15;
 
-        // Задние лепестки
+    const minY = Math.min(0, dy) - padding;
+    const maxY = Math.max(0, dy) + padding;
 
-        [-35, -30, 25, 38, -0.65, 2],
-        [-12, -43, 26, 35, -0.20, 3],
-        [18, -40, 25, 38, 0.25, 4],
-        [42, -25, 25, 35, 0.70, 3],
+    const texture = createTexture(
+        maxX - minX,
+        maxY - minY
+    );
 
-        // Средние лепестки
+    const g = texture.g;
 
-        [-50, 0, 27, 35, -0.90, 3],
-        [-23, -10, 28, 38, -0.40, 4],
-        [5, -15, 25, 36, 0.10, 2],
-        [30, -5, 28, 36, 0.45, 4],
-        [52, 5, 25, 32, 0.90, 3],
+    g.translate(-minX, -minY);
 
-        // Передние лепестки
+    g.font = "bold 6px monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
 
-        [-36, 25, 30, 28, -0.65, 4],
-        [-10, 30, 29, 30, -0.20, 3],
-        [20, 28, 30, 29, 0.35, 5],
-        [40, 22, 27, 28, 0.65, 4],
-        [0, 43, 30, 20, 0.05, 3]
-    ];
+    for (let i = 0; i <= 100; i++) {
 
-    petals.forEach(([x, y, w, h, angle, color]) => {
+        const t = i / 100;
 
-        const spread = 0.25 + opening * 0.75;
-
-        const petalX = x * spread;
-        const petalY = 55 + (y - 55) * spread;
-
-        const petalWidth = w * spread;
-        const petalAngle = angle * opening;
-
-        
-        drawPetalTest(
-    petalX,
-    petalY,
-    w,
-    h,
-    petalAngle,
-    colors[color],
-    spread
-);
-    });
-
-    ctx.restore();
-}
-
-// Создание стеблей
-
-function drawStem(
-    startX,
-    startY,
-    endX,
-    endY,
-    progress = 1
-) {
-
-    if (progress <= 0) return;
-
-    ctx.save();
-
-    ctx.font = "bold 6px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    const count = 100;
-
-    for (let i = 0; i <= count * progress; i++) {
-
-        const t = i / count;
-
-        const x = startX
-            + (endX - startX) * t
+        const x = dx * t
             + Math.sin(t * Math.PI) * 15;
 
-        const y = startY + (endY - startY) * t;
+        const y = dy * t;
 
-        const symbol = getAnimatedSymbol(i);
+        g.fillStyle = greenColors[
+            Math.floor(
+                stableRandom(i + 200)
+                * greenColors.length
+            )
+        ];
 
-        ctx.fillStyle = greenColors[
-    Math.floor(stableRandom(i + 200) * greenColors.length)
-];
-
-      drawCachedGlyph(
-    symbol,
-    x,
-    y,
-    ctx.fillStyle,
-    6
-);
+        g.fillText(
+            getSymbol(i, frame),
+            x,
+            y
+        );
     }
 
-    ctx.restore();
+    texture.minX = minX;
+    texture.minY = minY;
+    texture.dy = dy;
+
+    return texture;
 }
 
-// Создание листьев
-function stableRandom(index) {
-
-    const value = Math.sin(
-        index * 127.1 + 311.7
-    ) * 43758.5453;
-
-    return value - Math.floor(value);
-}
-function drawLeaf(
-    x,
-    y,
-    length,
-    width,
-    rotation,
-    progress = 1
+function drawStem(
+    index, x, y, progress, wind, frame
 ) {
 
     if (progress <= 0) return;
+
+    const texture = stemTextures[index][frame];
 
     ctx.save();
 
     ctx.translate(x, y);
 
-    const leafWind = Math.sin(
-        (performance.now() - animationStart) / 1400
-        + x * 0.015
-    ) * 0.055;
+    const shear = texture.dy !== 0
+        ? wind / texture.dy
+        : 0;
 
-    ctx.rotate(rotation + leafWind * progress);
-    ctx.scale(progress, progress);
+    ctx.transform(
+        1, 0,
+        shear, 1,
+        0, 0
+    );
 
-    ctx.font = "bold 5px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    if (progress < 1) {
 
-    const count = 180;
+        ctx.beginPath();
 
-    for (let i = 0; i < count; i++) {
+        ctx.rect(
+            texture.minX - 20,
+            texture.dy * progress - 4,
+            texture.width + 40,
+            -texture.dy * progress + 30
+        );
 
-        const t = stableRandom(i + rotation * 1000);
-        const px = t * length;
-
-        const leafWidth = Math.sin(t * Math.PI) * width;
-
-       const py = (
-    stableRandom(i + 500 + rotation * 1000) * 2 - 1
-) * leafWidth - Math.sin(t * Math.PI) * 10;
-       const symbol = getAnimatedSymbol(i + rotation * 1000);
-
-        const colorIndex = Math.floor(
-    stableRandom(i + 700 + rotation * 1000)
-    * greenColors.length
-);
-
-        ctx.fillStyle = greenColors[colorIndex];
-
-      drawCachedGlyph(
-    symbol,
-    px,
-    py,
-    ctx.fillStyle,
-    5
-);
+        ctx.clip();
     }
+
+    ctx.drawImage(
+        texture.image,
+        texture.minX,
+        texture.minY,
+        texture.width,
+        texture.height
+    );
 
     ctx.restore();
 }
 
-// Продолжительность анимации
 
-let animationStart = performance.now();
-
-const stemDuration = 2000;
-const leafDuration = 2000;
-const flowerDuration = 3000;
-
-// Расположение девяти пионов
-
-const flowers = [
-
-    // Задний ряд
-
-    { x: -110, y: -125, size: 0.65, colors: whiteColors },
-    { x: 0, y: -165, size: 0.85, colors: pinkColors },
-    { x: 110, y: -120, size: 0.7, colors: pinkColors },
-
-    // Средний ряд
-
-    { x: -155, y: -45, size: 0.8, colors: pinkColors },
-    { x: -50, y: -65, size: 0.9, colors: whiteColors },
-    { x: 65, y: -60, size: 0.9, colors: pinkColors },
-    { x: 155, y: -35, size: 0.75, colors: whiteColors },
-
-    // Передний ряд
-
-    { x: -65, y: 30, size: 0.85, colors: pinkColors },
-    { x: 65, y: 35, size: 0.8, colors: whiteColors }
-];
-
-// Бордовая пиксельная лента
-
-
-// Создание всего букета
-
-
-    // Создание маски рукописной надписи
+// ============================
+// РУКОПИСНАЯ НАДПИСЬ
+// ============================
 
 const messageCanvas = document.createElement("canvas");
-const messageCtx = messageCanvas.getContext("2d");
 
 messageCanvas.width = 520;
 messageCanvas.height = 100;
 
-const message = "Good luck on your exam!";
+const messageCtx = messageCanvas.getContext("2d");
 
 messageCtx.font =
     'bold italic 48px "Snell Roundhand", "Apple Chancery", cursive';
@@ -516,7 +556,12 @@ messageCtx.textAlign = "center";
 messageCtx.textBaseline = "middle";
 messageCtx.fillStyle = "#ffffff";
 
-messageCtx.fillText(message, 260, 50, 500);
+messageCtx.fillText(
+    "Good luck on your exam!",
+    260,
+    50,
+    500
+);
 
 const messageData = messageCtx.getImageData(
     0, 0, 520, 100
@@ -524,9 +569,8 @@ const messageData = messageCtx.getImageData(
 
 const messagePixels = [];
 
-// Запоминаем расположение цифр
-
 for (let py = 0; py < 100; py += 2) {
+
     for (let px = 0; px < 520; px += 2) {
 
         const index = (py * 520 + px) * 4;
@@ -541,63 +585,62 @@ for (let py = 0; py < 100; py += 2) {
     }
 }
 
-// Отрисовка надписи
-const messageCache = document.createElement("canvas");
+function createMessageTexture(frame) {
 
-messageCache.width = 1040;
-messageCache.height = 200;
+    const texture = createTexture(520, 100);
 
-const messageCacheCtx = messageCache.getContext("2d");
+    const g = texture.g;
 
-let lastMessageFrame = -1;
-function drawPixelMessage(x, y, scale, progress) {
+    g.font = "bold 3px monospace";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+
+    const phase = frame / 16 * Math.PI * 2;
+
+    for (const pixel of messagePixels) {
+
+        const shimmer = Math.sin(
+            phase + pixel.x * 0.035
+        );
+
+        g.fillStyle = shimmer > 0.4
+            ? "#fff0f6"
+            : "#ffb8d2";
+
+        g.fillText(
+            "8",
+            pixel.x,
+            pixel.y
+        );
+    }
+
+    return texture;
+}
+
+function drawMessage(x, y, progress, elapsed) {
 
     if (progress <= 0) return;
 
-    const elapsed = performance.now() - animationStart;
-symbolFrame = Math.floor(elapsed / 125) % 8;
-    const frame = Math.floor(elapsed / 125);
+    const frame = Math.floor(
+        elapsed / (Math.PI * 1000 / 16)
+    ) % 16;
 
-    if (frame !== lastMessageFrame) {
+    const texture = messageTextures[frame];
 
-        lastMessageFrame = frame;
+    if (!texture) return;
 
-        messageCacheCtx.setTransform(2, 0, 0, 2, 0, 0);
-
-        messageCacheCtx.clearRect(0, 0, 520, 100);
-
-        messageCacheCtx.font = "bold 3px monospace";
-        messageCacheCtx.textAlign = "center";
-        messageCacheCtx.textBaseline = "middle";
-
-        messagePixels.forEach(pixel => {
-
-            const shimmer = Math.sin(
-                elapsed / 500 + pixel.x * 0.035
-            );
-
-            messageCacheCtx.fillStyle = shimmer > 0.4
-                ? "#fff0f6"
-                : "#ffb8d2";
-
-            messageCacheCtx.fillText(
-                "8",
-                pixel.x,
-                pixel.y
-            );
-        });
-    }
+    const scale = Math.max(
+        0.01,
+        Math.min(
+            sceneScale * 0.95,
+            (sceneWidth - 32) / 520
+        )
+    );
 
     ctx.save();
 
     ctx.translate(x, y);
-
-    const textScale = Math.min(
-        scale * 0.95,
-        (canvas.clientWidth - 32) / 520
-    );
-
-    ctx.scale(textScale, textScale);
+    ctx.scale(scale, scale);
 
     ctx.beginPath();
 
@@ -611,7 +654,7 @@ symbolFrame = Math.floor(elapsed / 125) % 8;
     ctx.clip();
 
     ctx.drawImage(
-        messageCache,
+        texture.image,
         -260,
         -50,
         520,
@@ -621,186 +664,209 @@ symbolFrame = Math.floor(elapsed / 125) % 8;
     ctx.restore();
 }
 
-// Создание всего букета
-const flowerTouches = new Map();
-const flowerHitAreas = [];
-function drawBouquet() {
-flowerHitAreas.length = 0;
+
+// ============================
+// ПОДГОТОВКА ТЕКСТУР
+// ============================
+
+function nextPaint() {
+
+    return new Promise(resolve => {
+        requestAnimationFrame(resolve);
+    });
+}
+
+async function prepareTextures() {
+
+    const version = ++preparationVersion;
+
+    ready = false;
+
+    resizeCanvas();
+
+    pinkTextures = [];
+    whiteTextures = [];
+    messageTextures = [];
+
+    leafTextures = leaves.map(() => []);
+    stemTextures = flowers.map(() => []);
+
+    flowerTouches.clear();
+    flowerHitAreas.length = 0;
+
     ctx.clearRect(
-        0,
-        0,
-        canvas.clientWidth,
-        canvas.clientHeight
+        0, 0,
+        sceneWidth, sceneHeight
     );
 
-    const elapsed = performance.now() - animationStart;
+    for (let frame = 0; frame < FRAME_COUNT; frame++) {
 
-    const stemProgress = Math.min(
-        elapsed / stemDuration,
-        1
+        if (version !== preparationVersion) return;
+
+        pinkTextures.push(
+            createFlowerTexture(pinkColors, frame)
+        );
+
+        whiteTextures.push(
+            createFlowerTexture(whiteColors, frame)
+        );
+
+        await nextPaint();
+
+        if (version !== preparationVersion) return;
+
+        for (let i = 0; i < leaves.length; i++) {
+
+            leafTextures[i].push(
+                createLeafTexture(leaves[i], frame)
+            );
+        }
+
+        await nextPaint();
+
+        if (version !== preparationVersion) return;
+
+        for (let i = 0; i < flowers.length; i++) {
+
+            stemTextures[i].push(
+                createStemTexture(flowers[i], frame)
+            );
+        }
+
+        await nextPaint();
+    }
+
+    for (let frame = 0; frame < 16; frame++) {
+
+        if (version !== preparationVersion) return;
+
+        messageTextures.push(
+            createMessageTexture(frame)
+        );
+
+        if (frame % 2 === 1) {
+            await nextPaint();
+        }
+    }
+
+    if (version !== preparationVersion) return;
+
+    animationStart = performance.now();
+
+    lastRenderTime = 0;
+
+    ready = true;
+}
+
+
+// ============================
+// ОТРИСОВКА БУКЕТА
+// ============================
+
+function drawBouquet(now) {
+
+    if (!ready) return;
+
+    flowerHitAreas.length = 0;
+
+    ctx.clearRect(
+        0, 0,
+        sceneWidth,
+        sceneHeight
     );
 
-    const centerX = canvas.clientWidth / 2;
-    const centerY = canvas.clientHeight / 2;
+    const elapsed = now - animationStart;
 
-    const scale = Math.min(
-    1.25,
-    (canvas.clientWidth - 24) / 480,
-    canvas.clientHeight / 650
-);
+    const frame = Math.max(
+        0,
+        Math.floor(elapsed / 125)
+    ) % FRAME_COUNT;
+
+    const scale = sceneScale;
+
+    const centerX = sceneWidth / 2;
+    const centerY = sceneHeight / 2;
 
     const stemX = centerX;
     const stemY = centerY + 230 * scale;
-const messageProgress = Math.max(
-    0,
-    Math.min(1, elapsed / 4000)
-);
 
-drawPixelMessage(
-    centerX,
-    centerY + 275 * scale,
-    scale,
-    messageProgress
-);
-    // Рост и покачивание стеблей
+    const stemProgress = clamp(
+        elapsed / stemDuration
+    );
+
+    const leafProgress = clamp(
+        (elapsed - stemDuration) / leafDuration
+    );
+
+    const flowerProgress = clamp(
+        (
+            elapsed
+            - stemDuration
+            - leafDuration
+        ) / flowerDuration
+    );
+
+    const messageProgress = clamp(
+        elapsed / 4000
+    );
+
+    drawMessage(
+        centerX,
+        centerY + 275 * scale,
+        messageProgress,
+        elapsed
+    );
+
+
+    // Стебли
 
     flowers.forEach((flower, index) => {
 
-        const windOffset = Math.sin(
+        const wind = Math.sin(
             elapsed / 1400 + index * 0.35
-        ) * 5 * scale * stemProgress;
+        ) * 5 * scale;
 
         drawStem(
+            index,
             stemX,
             stemY,
-            centerX + flower.x * scale + windOffset,
-            centerY + (flower.y + 55 * flower.size) * scale,
-            stemProgress
+            stemProgress,
+            wind * stemProgress,
+            frame
         );
     });
 
     if (stemProgress < 1) return;
 
-    // Рост листьев
 
-    const leafProgress = Math.max(
-        0,
-        Math.min(
-            (elapsed - stemDuration) / leafDuration,
-            1
-        )
-    );
+    // Листья
 
-    // Листья слева
+    leaves.forEach((leaf, index) => {
 
-    drawLeaf(
-        centerX - 33 * scale,
-        centerY + 120 * scale,
-        110 * scale,
-        22 * scale,
-        -2.95,
-        leafProgress
-    );
+        const x = centerX + (
+            index >= 6
+                ? leaf[0]
+                : leaf[0] * scale
+        );
 
-    drawLeaf(
-        centerX - 61 * scale,
-        centerY + 65 * scale,
-        120 * scale,
-        25 * scale,
-        -2.8,
-        leafProgress
-    );
+        const y = centerY + leaf[1] * scale;
 
-    drawLeaf(
-        centerX - 10 * scale,
-        centerY + 175 * scale,
-        85 * scale,
-        18 * scale,
-        -2.9,
-        leafProgress
-    );
-
-    // Листья справа
-
-    drawLeaf(
-        centerX + 61 * scale,
-        centerY + 120 * scale,
-        110 * scale,
-        22 * scale,
-        -0.2,
-        leafProgress
-    );
-
-    drawLeaf(
-        centerX + 85 * scale,
-        centerY + 65 * scale,
-        120 * scale,
-        25 * scale,
-        -0.35,
-        leafProgress
-    );
-
-    drawLeaf(
-        centerX + 32 * scale,
-        centerY + 175 * scale,
-        85 * scale,
-        18 * scale,
-        -0.25,
-        leafProgress
-    );
-
-    // Центральные листья
-
-    drawLeaf(
-        centerX + 13,
-        centerY + 110 * scale,
-        70 * scale,
-        15 * scale,
-        -2.3,
-        leafProgress
-    );
-
-    drawLeaf(
-        centerX + 15,
-        centerY + 75 * scale,
-        75 * scale,
-        17 * scale,
-        -0.85,
-        leafProgress
-    );
-
-    drawLeaf(
-        centerX + 12,
-        centerY + 15 * scale,
-        65 * scale,
-        15 * scale,
-        -2.5,
-        leafProgress
-    );
-
-    drawLeaf(
-        centerX + 9,
-        centerY - 10 * scale,
-        60 * scale,
-        14 * scale,
-        -0.65,
-        leafProgress
-    );
+        drawLeaf(
+            index,
+            x,
+            y,
+            leafProgress,
+            elapsed,
+            frame
+        );
+    });
 
     if (leafProgress < 1) return;
 
-    // Распускание цветов
-
-    const flowerProgress = Math.max(
-        0,
-        Math.min(
-            (elapsed - stemDuration - leafDuration)
-            / flowerDuration,
-            1
-        )
-    );
-
     if (flowerProgress <= 0) return;
+
+
+    // Распускание пионов
 
     const bloom = Math.sin(
         flowerProgress * Math.PI / 2
@@ -810,112 +876,87 @@ drawPixelMessage(
 
         const delay = index * 0.08;
 
-        const growth = Math.max(
-            0,
-            Math.min(
-                1,
-                (bloom - delay) / (1 - delay)
-            )
+        const growth = clamp(
+            (bloom - delay) / (1 - delay)
         );
 
         if (growth <= 0) return;
 
-        const fullSize = flower.size * scale;
-    let currentSize = fullSize * growth;
+        let size = flower.size * scale * growth;
 
-const touchTime = flowerTouches.get(index);
 
-if (touchTime !== undefined) {
+        // Реакция на прикосновение
 
-    const touchElapsed = performance.now() - touchTime;
+        const touchTime = flowerTouches.get(index);
 
-    if (touchElapsed < 1200) {
+        if (touchTime !== undefined) {
 
-        const progress = touchElapsed / 1200;
+            const touchElapsed = now - touchTime;
 
-        currentSize *= 1 + Math.sin(
-            progress * Math.PI
-        ) * 0.12;
+            if (touchElapsed < 1200) {
 
-    } else {
+                size *= 1 + Math.sin(
+                    clamp(touchElapsed / 1200)
+                    * Math.PI
+                ) * 0.12;
 
-        flowerTouches.delete(index);
-    }
-}
+            } else {
 
-        const windOffset = Math.sin(
+                flowerTouches.delete(index);
+            }
+        }
+
+
+        // Покачивание цветов
+
+        const wind = Math.sin(
             elapsed / 1400 + index * 0.35
         ) * 5 * scale;
 
-        const baseX = centerX
-            + flower.x * scale
-            + windOffset;
+        const baseX =
+            centerX + flower.x * scale + wind;
 
-        const baseY = centerY
-            + (flower.y + 55 * flower.size) * scale;
+        const baseY = centerY + (
+            flower.y + 55 * flower.size
+        ) * scale;
 
         const sway = Math.sin(
             elapsed / 1000 + index * 0.65
         ) * 0.09 * growth;
 
-        const tilt = (flower.x / 155)
-            * 0.22 * growth + sway;
-flowerHitAreas.push({
-    index: index,
-    x: baseX,
-    y: baseY - 55 * currentSize,
-    radius: 85 * currentSize
-});
-                drawPeonyTest(
+        const tilt =
+            (flower.x / 155) * 0.22 * growth
+            + sway;
+
+        const flowerY = baseY - 55 * size;
+
+        flowerHitAreas.push({
+            index,
+            x: baseX,
+            y: flowerY,
+            radius: 85 * size
+        });
+
+        drawFlower(
             baseX,
-            baseY - 55 * currentSize,
-            currentSize,
+            flowerY,
+            size,
             flower.colors,
             growth,
-            tilt
+            tilt,
+            frame
         );
     });
-
-    
-}
-    
-   
-
-// Запуск анимации
-
-resizeCanvas();
-
-
-
-let lastRenderTime = 0;
-
-function animate(now) {
-
-    const isMobile = window.innerWidth <= 768;
-
-    const frameInterval = isMobile
-        ? 1000 / 30
-        : 1000 / 60;
-
-    const delta = now - lastRenderTime;
-
-    if (delta >= frameInterval) {
-
-        drawBouquet();
-
-        lastRenderTime = now - delta % frameInterval;
-    }
-
-    requestAnimationFrame(animate);
 }
 
-requestAnimationFrame(animate);
 
-window.addEventListener("resize", () => {
-    resizeCanvas();
-    petalCache.clear();
-});
-canvas.addEventListener("pointerdown", (event) => {
+// ============================
+// ИНТЕРАКТИВНОСТЬ
+// ============================
+
+canvas.addEventListener("pointerdown", event => {
+
+    if (!ready) return;
 
     const rect = canvas.getBoundingClientRect();
 
@@ -942,3 +983,54 @@ canvas.addEventListener("pointerdown", (event) => {
         }
     }
 });
+
+
+// ============================
+// ЗАПУСК АНИМАЦИИ
+// ============================
+
+function animate(now) {
+
+    const mobile = window.innerWidth <= 768;
+
+    const frameInterval = mobile
+        ? 1000 / 30
+        : 1000 / 60;
+
+    if (ready) {
+
+        const delta = now - lastRenderTime;
+
+        if (delta >= frameInterval) {
+
+            drawBouquet(now);
+
+            lastRenderTime =
+                now - delta % frameInterval;
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+let resizeTimer;
+
+window.addEventListener("resize", () => {
+
+    clearTimeout(resizeTimer);
+
+    resizeTimer = setTimeout(() => {
+
+        if (
+            canvas.clientWidth !== sceneWidth ||
+            canvas.clientHeight !== sceneHeight
+        ) {
+            prepareTextures();
+        }
+
+    }, 250);
+});
+
+prepareTextures();
+
+requestAnimationFrame(animate);
