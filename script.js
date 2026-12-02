@@ -184,7 +184,15 @@ function renderPetal(x, y, width, height, rotation, color) {
 
     ctx.restore();
 }
-function drawPetalTest(x, y, width, height, rotation, color) {
+function drawPetalTest(
+    x,
+    y,
+    width,
+    height,
+    rotation,
+    color,
+    spread = 1
+) {
 
     const key = `${width}_${height}_${color}_${symbolFrame}`;
 
@@ -244,9 +252,10 @@ if (petalCache.size >= 400 && !petalCache.has(key)) {
     ctx.save();
 
     ctx.translate(x, y);
-    ctx.rotate(rotation);
+ctx.rotate(rotation);
+ctx.scale(spread, spread);
 
-    ctx.drawImage(
+ctx.drawImage(
         texture.canvas,
         -texture.width / 2,
         -texture.height / 2,
@@ -321,14 +330,16 @@ function drawPeonyTest(
         const petalWidth = w * spread;
         const petalAngle = angle * opening;
 
+        
         drawPetalTest(
-            petalX,
-            petalY,
-            petalWidth,
-            h * spread,
-            petalAngle,
-            colors[color]
-        );
+    petalX,
+    petalY,
+    w,
+    h,
+    petalAngle,
+    colors[color],
+    spread
+);
     });
 
     ctx.restore();
