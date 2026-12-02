@@ -4,7 +4,10 @@ const canvas = document.querySelector("#flowerCanvas");
 let ctx = canvas.getContext("2d");
 
 function resizeCanvas() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(
+    window.devicePixelRatio || 1,
+    window.innerWidth <= 768 ? 1.5 : 2
+);
 
     canvas.width = canvas.clientWidth * dpr;
     canvas.height = canvas.clientHeight * dpr;
@@ -60,7 +63,62 @@ function getAnimatedSymbol(index) {
     ];
 }
 const petalCache = new Map();
+const glyphCache = new Map();
 
+function drawCachedGlyph(symbol, x, y, color, fontSize) {
+
+    const key = `${symbol}_${color}_${fontSize}`;
+
+    let texture = glyphCache.get(key);
+
+    if (!texture) {
+
+        const glyphCanvas = document.createElement("canvas");
+        const glyphCtx = glyphCanvas.getContext("2d");
+
+        const font = `bold ${fontSize}px monospace`;
+
+        glyphCtx.font = font;
+
+        const width = Math.ceil(
+            glyphCtx.measureText(symbol).width
+        ) + 4;
+
+        const height = fontSize * 2 + 4;
+
+        glyphCanvas.width = width * 2;
+        glyphCanvas.height = height * 2;
+
+        glyphCtx.scale(2, 2);
+
+        glyphCtx.font = font;
+        glyphCtx.textAlign = "center";
+        glyphCtx.textBaseline = "middle";
+        glyphCtx.fillStyle = color;
+
+        glyphCtx.fillText(
+            symbol,
+            width / 2,
+            height / 2
+        );
+
+        texture = {
+            canvas: glyphCanvas,
+            width,
+            height
+        };
+
+        glyphCache.set(key, texture);
+    }
+
+    ctx.drawImage(
+        texture.canvas,
+        x - texture.width / 2,
+        y - texture.height / 2,
+        texture.width,
+        texture.height
+    );
+}
 let symbolFrame = 0;
 function renderPetal(x, y, width, height, rotation, color) {
     ctx.save();
@@ -128,7 +186,12 @@ function renderPetal(x, y, width, height, rotation, color) {
 }
 function drawPetalTest(x, y, width, height, rotation, color) {
 
-    const key = `${width}_${height}_${color}`;
+    const key = `${width}_${height}_${color}_${symbolFrame}`;
+
+if (petalCache.size >= 400 && !petalCache.has(key)) {
+    const oldestKey = petalCache.keys().next().value;
+    petalCache.delete(oldestKey);
+}
 
     let texture = petalCache.get(key);
 
@@ -136,7 +199,9 @@ function drawPetalTest(x, y, width, height, rotation, color) {
 
         const textureCanvas = document.createElement("canvas");
 
-        const resolution = 2;
+        const resolution = window.innerWidth <= 768
+    ? 1.5
+    : 2;
 
         const paddingX = Math.ceil(width * 1.6 + 20);
         const paddingY = Math.ceil(height * 1.4 + 20);
@@ -305,7 +370,13 @@ function drawStem(
     Math.floor(stableRandom(i + 200) * greenColors.length)
 ];
 
-        ctx.fillText(symbol, x, y);
+      drawCachedGlyph(
+    symbol,
+    x,
+    y,
+    ctx.fillStyle,
+    6
+);
     }
 
     ctx.restore();
@@ -368,7 +439,13 @@ function drawLeaf(
 
         ctx.fillStyle = greenColors[colorIndex];
 
-        ctx.fillText(symbol, px, py);
+      drawCachedGlyph(
+    symbol,
+    px,
+    py,
+    ctx.fillStyle,
+    5
+);
     }
 
     ctx.restore();
@@ -454,64 +531,83 @@ for (let py = 0; py < 100; py += 2) {
 }
 
 // Отрисовка надписи
+const messageCache = document.createElement("canvas");
 
+messageCache.width = 1040;
+messageCache.height = 200;
+
+const messageCacheCtx = messageCache.getContext("2d");
+
+let lastMessageFrame = -1;
 function drawPixelMessage(x, y, scale, progress) {
 
     if (progress <= 0) return;
 
+    const elapsed = performance.now() - animationStart;
+symbolFrame = Math.floor(elapsed / 125) % 8;
+    const frame = Math.floor(elapsed / 125);
+
+    if (frame !== lastMessageFrame) {
+
+        lastMessageFrame = frame;
+
+        messageCacheCtx.setTransform(2, 0, 0, 2, 0, 0);
+
+        messageCacheCtx.clearRect(0, 0, 520, 100);
+
+        messageCacheCtx.font = "bold 3px monospace";
+        messageCacheCtx.textAlign = "center";
+        messageCacheCtx.textBaseline = "middle";
+
+        messagePixels.forEach(pixel => {
+
+            const shimmer = Math.sin(
+                elapsed / 500 + pixel.x * 0.035
+            );
+
+            messageCacheCtx.fillStyle = shimmer > 0.4
+                ? "#fff0f6"
+                : "#ffb8d2";
+
+            messageCacheCtx.fillText(
+                "8",
+                pixel.x,
+                pixel.y
+            );
+        });
+    }
+
     ctx.save();
 
     ctx.translate(x, y);
-   const textScale = Math.min(
-    scale * 0.95,
-    (canvas.clientWidth - 32) / 520
-);
 
-ctx.scale(textScale, textScale);
+    const textScale = Math.min(
+        scale * 0.95,
+        (canvas.clientWidth - 32) / 520
+    );
 
-    ctx.font = "bold 3px monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    ctx.scale(textScale, textScale);
 
-    ctx.shadowColor = "#ff6098";
-    ctx.shadowBlur = 0;
+    ctx.beginPath();
 
-    const elapsed = performance.now() - animationStart;
-const nextFrame = Math.floor(elapsed / 125);
+    ctx.rect(
+        -260,
+        -50,
+        Math.min(520, progress * 540),
+        100
+    );
 
-if (nextFrame !== symbolFrame) {
+    ctx.clip();
 
-    symbolFrame = nextFrame;
+    ctx.drawImage(
+        messageCache,
+        -260,
+        -50,
+        520,
+        100
+    );
 
-    petalCache.clear();
-}
-    const revealX = progress * 540;
-
-    messagePixels.forEach(pixel => {
-
-        if (pixel.x > revealX) return;
-
-        const shimmer = Math.sin(
-            elapsed / 500 + pixel.x * 0.035
-        );
-
-        ctx.fillStyle = shimmer > 0.4
-            ? "#fff0f6"
-            : "#ffb8d2";
-
-        ctx.globalAlpha = Math.min(
-            1,
-            (revealX - pixel.x) / 15
-        );
-
-        ctx.fillText(
-            "8",
-            pixel.x - 260,
-            pixel.y - 50
-        );
-    });
-
-        ctx.restore();
+    ctx.restore();
 }
 
 // Создание всего букета
@@ -780,9 +876,24 @@ resizeCanvas();
 
 
 
-function animate() {
+let lastRenderTime = 0;
 
-    drawBouquet();
+function animate(now) {
+
+    const isMobile = window.innerWidth <= 768;
+
+    const frameInterval = isMobile
+        ? 1000 / 30
+        : 1000 / 60;
+
+    const delta = now - lastRenderTime;
+
+    if (delta >= frameInterval) {
+
+        drawBouquet();
+
+        lastRenderTime = now - delta % frameInterval;
+    }
 
     requestAnimationFrame(animate);
 }
