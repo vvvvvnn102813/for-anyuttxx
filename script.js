@@ -3,7 +3,7 @@ const canvas = document.querySelector("#flowerCanvas");
 const ctx = canvas.getContext("2d");
 
 const FRAME_COUNT = 8;
-const RES = window.innerWidth <= 768 ? 1 : 2;
+const RES = 2;
 
 const flowerSymbols = [
     "10", "13", "28", "A", "V", "MISSYOU", "LOVE"
@@ -300,7 +300,7 @@ function drawFlower(
         ? pinkTextures
         : whiteTextures;
 
-    const texture = textures[frame];
+const texture = textures[frame] || textures[0];
 
     if (!texture) return;
 
@@ -399,7 +399,11 @@ function drawLeaf(index, x, y, progress, elapsed, frame) {
 
     if (progress <= 0) return;
 
-    const texture = leafTextures[index][frame];
+const texture =
+    leafTextures[index][frame] ||
+    leafTextures[index][0];
+
+if (!texture) return;
 
     const rotation = leaves[index][4];
 
@@ -496,7 +500,11 @@ function drawStem(
 
     if (progress <= 0) return;
 
-    const texture = stemTextures[index][frame];
+const texture =
+    stemTextures[index][frame] ||
+    stemTextures[index][0];
+
+if (!texture) return;
 
     ctx.save();
 
@@ -625,7 +633,9 @@ function drawMessage(x, y, progress, elapsed) {
         elapsed / (Math.PI * 1000 / 16)
     ) % 16;
 
-    const texture = messageTextures[frame];
+    const texture =
+    messageTextures[frame] ||
+    messageTextures[0];
 
     if (!texture) return;
 
@@ -672,9 +682,11 @@ function drawMessage(x, y, progress, elapsed) {
 function nextPaint() {
 
     return new Promise(resolve => {
-        setTimeout(resolve, 0);
+        requestAnimationFrame(resolve);
     });
 }
+
+
 async function prepareTextures() {
 
     const version = ++preparationVersion;
@@ -698,63 +710,108 @@ async function prepareTextures() {
         sceneWidth, sceneHeight
     );
 
-    for (let frame = 0; frame < FRAME_COUNT; frame++) {
+    // 1. Подготавливаем первые текстуры стеблей
+
+    for (let i = 0; i < flowers.length; i++) {
 
         if (version !== preparationVersion) return;
 
-        pinkTextures.push(
-            createFlowerTexture(pinkColors, frame)
-        );
-
-        whiteTextures.push(
-            createFlowerTexture(whiteColors, frame)
-        );
-
-        await nextPaint();
-
-        if (version !== preparationVersion) return;
-
-        for (let i = 0; i < leaves.length; i++) {
-
-            leafTextures[i].push(
-                createLeafTexture(leaves[i], frame)
-            );
-        }
-
-        await nextPaint();
-
-        if (version !== preparationVersion) return;
-
-        for (let i = 0; i < flowers.length; i++) {
-
-            stemTextures[i].push(
-                createStemTexture(flowers[i], frame)
-            );
-        }
-
-        await nextPaint();
+        stemTextures[i][0] =
+            createStemTexture(flowers[i], 0);
     }
 
-    for (let frame = 0; frame < 16; frame++) {
+    // 2. Подготавливаем первую текстуру надписи
 
-        if (version !== preparationVersion) return;
+    messageTextures[0] = createMessageTexture(0);
 
-        messageTextures.push(
-            createMessageTexture(frame)
-        );
-
-        if (frame % 2 === 1) {
-            await nextPaint();
-        }
-    }
-
-    if (version !== preparationVersion) return;
+    // 3. Запускаем анимацию
 
     animationStart = performance.now();
 
     lastRenderTime = 0;
 
     ready = true;
+
+    await nextPaint();
+
+    // 4. Подготавливаем первые текстуры листьев
+
+    for (let i = 0; i < leaves.length; i++) {
+
+        if (version !== preparationVersion) return;
+
+        leafTextures[i][0] =
+            createLeafTexture(leaves[i], 0);
+
+        await nextPaint();
+    }
+
+    // 5. Подготавливаем первые текстуры цветов
+
+    if (version !== preparationVersion) return;
+
+    pinkTextures[0] =
+        createFlowerTexture(pinkColors, 0);
+
+    await nextPaint();
+
+    if (version !== preparationVersion) return;
+
+    whiteTextures[0] =
+        createFlowerTexture(whiteColors, 0);
+
+    await nextPaint();
+
+    // 6. Постепенно создаём остальные кадры
+
+    for (let frame = 1; frame < FRAME_COUNT; frame++) {
+
+        for (let i = 0; i < flowers.length; i++) {
+
+            if (version !== preparationVersion) return;
+
+            stemTextures[i][frame] =
+                createStemTexture(flowers[i], frame);
+        }
+
+        await nextPaint();
+
+        for (let i = 0; i < leaves.length; i++) {
+
+            if (version !== preparationVersion) return;
+
+            leafTextures[i][frame] =
+                createLeafTexture(leaves[i], frame);
+        }
+
+        await nextPaint();
+
+        if (version !== preparationVersion) return;
+
+        pinkTextures[frame] =
+            createFlowerTexture(pinkColors, frame);
+
+        await nextPaint();
+
+        if (version !== preparationVersion) return;
+
+        whiteTextures[frame] =
+            createFlowerTexture(whiteColors, frame);
+
+        await nextPaint();
+    }
+
+    // 7. Остальные кадры надписи
+
+    for (let frame = 1; frame < 16; frame++) {
+
+        if (version !== preparationVersion) return;
+
+        messageTextures[frame] =
+            createMessageTexture(frame);
+
+        await nextPaint();
+    }
 }
 
 
