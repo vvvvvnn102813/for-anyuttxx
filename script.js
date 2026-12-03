@@ -3,7 +3,7 @@ const canvas = document.querySelector("#flowerCanvas");
 const ctx = canvas.getContext("2d");
 
 const FRAME_COUNT = 8;
-const RES = 2;
+const RES = window.innerWidth <= 768 ? 1 : 2;
 
 const flowerSymbols = [
     "10", "13", "28", "A", "V", "MISSYOU", "LOVE"
@@ -672,10 +672,9 @@ function drawMessage(x, y, progress, elapsed) {
 function nextPaint() {
 
     return new Promise(resolve => {
-        requestAnimationFrame(resolve);
+        setTimeout(resolve, 0);
     });
 }
-
 async function prepareTextures() {
 
     const version = ++preparationVersion;
