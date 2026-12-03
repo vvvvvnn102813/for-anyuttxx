@@ -1,0 +1,188 @@
+{
+  "sceneScale": 0.7625,
+  "resolution": 2,
+  "leaf": [
+    {
+      "name": "leaf-0.png",
+      "cellWidth": 264,
+      "cellHeight": 164,
+      "width": 132,
+      "height": 82,
+      "originX": 24,
+      "originY": 40.775
+    },
+    {
+      "name": "leaf-1.png",
+      "cellWidth": 279,
+      "cellHeight": 173,
+      "width": 139.5,
+      "height": 86.5,
+      "originX": 24,
+      "originY": 43.0625
+    },
+    {
+      "name": "leaf-2.png",
+      "cellWidth": 226,
+      "cellHeight": 151,
+      "width": 113,
+      "height": 75.5,
+      "originX": 24,
+      "originY": 37.725
+    },
+    {
+      "name": "leaf-3.png",
+      "cellWidth": 264,
+      "cellHeight": 164,
+      "width": 132,
+      "height": 82,
+      "originX": 24,
+      "originY": 40.775
+    },
+    {
+      "name": "leaf-4.png",
+      "cellWidth": 279,
+      "cellHeight": 173,
+      "width": 139.5,
+      "height": 86.5,
+      "originX": 24,
+      "originY": 43.0625
+    },
+    {
+      "name": "leaf-5.png",
+      "cellWidth": 226,
+      "cellHeight": 151,
+      "width": 113,
+      "height": 75.5,
+      "originX": 24,
+      "originY": 37.725
+    },
+    {
+      "name": "leaf-6.png",
+      "cellWidth": 203,
+      "cellHeight": 142,
+      "width": 101.5,
+      "height": 71,
+      "originX": 24,
+      "originY": 35.4375
+    },
+    {
+      "name": "leaf-7.png",
+      "cellWidth": 211,
+      "cellHeight": 148,
+      "width": 105.5,
+      "height": 74,
+      "originX": 24,
+      "originY": 36.9625
+    },
+    {
+      "name": "leaf-8.png",
+      "cellWidth": 196,
+      "cellHeight": 142,
+      "width": 98,
+      "height": 71,
+      "originX": 24,
+      "originY": 35.4375
+    },
+    {
+      "name": "leaf-9.png",
+      "cellWidth": 188,
+      "cellHeight": 139,
+      "width": 94,
+      "height": 69.5,
+      "originX": 24,
+      "originY": 34.675
+    }
+  ],
+  "stem": [
+    {
+      "name": "stem-0.png",
+      "cellWidth": 294,
+      "cellHeight": 583,
+      "width": 147,
+      "height": 291.5,
+      "minX": -107.875,
+      "minY": -267.428125,
+      "dy": -243.428125
+    },
+    {
+      "name": "stem-1.png",
+      "cellWidth": 126,
+      "cellHeight": 628,
+      "width": 63,
+      "height": 314,
+      "minX": -24,
+      "minY": -289.540625,
+      "dy": -265.540625
+    },
+    {
+      "name": "stem-2.png",
+      "cellWidth": 294,
+      "cellHeight": 572,
+      "width": 147,
+      "height": 286,
+      "minX": -24,
+      "minY": -261.51874999999995,
+      "dy": -237.51874999999998
+    },
+    {
+      "name": "stem-3.png",
+      "cellWidth": 363,
+      "cellHeight": 449,
+      "width": 181.5,
+      "height": 224.5,
+      "minX": -142.1875,
+      "minY": -200.1375,
+      "dy": -176.1375
+    },
+    {
+      "name": "stem-4.png",
+      "cellWidth": 203,
+      "cellHeight": 471,
+      "width": 101.5,
+      "height": 235.5,
+      "minX": -62.125,
+      "minY": -211.19375,
+      "dy": -187.19375
+    },
+    {
+      "name": "stem-5.png",
+      "cellWidth": 226,
+      "cellHeight": 463,
+      "width": 113,
+      "height": 231.5,
+      "minX": -24,
+      "minY": -207.38125,
+      "dy": -183.38125
+    },
+    {
+      "name": "stem-6.png",
+      "cellWidth": 363,
+      "cellHeight": 438,
+      "width": 181.5,
+      "height": 219,
+      "minX": -24,
+      "minY": -194.609375,
+      "dy": -170.609375
+    },
+    {
+      "name": "stem-7.png",
+      "cellWidth": 226,
+      "cellHeight": 330,
+      "width": 113,
+      "height": 165,
+      "minX": -73.5625,
+      "minY": -140.85312499999998,
+      "dy": -116.85312499999999
+    },
+    {
+      "name": "stem-8.png",
+      "cellWidth": 226,
+      "cellHeight": 327,
+      "width": 113,
+      "height": 163.5,
+      "minX": -24,
+      "minY": -139.1375,
+      "dy": -115.13749999999999
+    }
+  ]
+}

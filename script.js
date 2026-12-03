@@ -3,11 +3,6 @@ const canvas = document.querySelector("#flowerCanvas");
 const ctx = canvas.getContext("2d");
 
 const FRAME_COUNT = 8;
-const RES = 2;
-
-const flowerSymbols = [
-    "10", "13", "28", "A", "V", "MISSYOU", "LOVE"
-];
 
 const pinkColors = [
     "#481027", "#822044", "#bc3969",
@@ -19,10 +14,9 @@ const whiteColors = [
     "#dfcfd7", "#fff0f6", "#ffffff"
 ];
 
-const greenColors = [
-    "#12351c", "#245c32", "#398747",
-    "#62b568", "#9bd18b"
-];
+// ============================
+// РАСПОЛОЖЕНИЕ ЦВЕТОВ
+// ============================
 
 const flowers = [
     { x: -110, y: -125, size: 0.65, colors: whiteColors },
@@ -34,32 +28,6 @@ const flowers = [
     { x: 155, y: -35, size: 0.75, colors: whiteColors },
     { x: -65, y: 30, size: 0.85, colors: pinkColors },
     { x: 65, y: 35, size: 0.8, colors: whiteColors }
-];
-
-const petals = [
-    [-58, 12, 30, 32, -1.05, 3],
-    [58, 12, 30, 32, 1.05, 4],
-    [-42, 38, 32, 24, -0.85, 4],
-    [42, 38, 32, 24, 0.85, 3],
-    [-20, 49, 28, 20, -0.40, 2],
-    [20, 49, 28, 20, 0.40, 3],
-
-    [-35, -30, 25, 38, -0.65, 2],
-    [-12, -43, 26, 35, -0.20, 3],
-    [18, -40, 25, 38, 0.25, 4],
-    [42, -25, 25, 35, 0.70, 3],
-
-    [-50, 0, 27, 35, -0.90, 3],
-    [-23, -10, 28, 38, -0.40, 4],
-    [5, -15, 25, 36, 0.10, 2],
-    [30, -5, 28, 36, 0.45, 4],
-    [52, 5, 25, 32, 0.90, 3],
-
-    [-36, 25, 30, 28, -0.65, 4],
-    [-10, 30, 29, 30, -0.20, 3],
-    [20, 28, 30, 29, 0.35, 5],
-    [40, 22, 27, 28, 0.65, 4],
-    [0, 43, 30, 20, 0.05, 3]
 ];
 
 const leaves = [
@@ -76,6 +44,10 @@ const leaves = [
     [12, 15, 65, 15, -2.5],
     [9, -10, 60, 14, -0.65]
 ];
+
+// ============================
+// НАСТРОЙКИ АНИМАЦИИ
+// ============================
 
 const stemDuration = 2000;
 const leafDuration = 2000;
@@ -98,8 +70,7 @@ let leafTextures = [];
 let stemTextures = [];
 let messageTextures = [];
 
-let preparationVersion = 0;
-
+let exportScale = 0.7625;
 
 // ============================
 // ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
@@ -107,47 +78,6 @@ let preparationVersion = 0;
 
 function clamp(value) {
     return Math.max(0, Math.min(1, value));
-}
-
-function stableRandom(index) {
-
-    const value = Math.sin(
-        index * 127.1 + 311.7
-    ) * 43758.5453;
-
-    return value - Math.floor(value);
-}
-
-function getSymbol(index, frame) {
-
-    const value = Math.sin(
-        index * 127.1 + frame * 311.7
-    ) * 43758.5453;
-
-    const random = value - Math.floor(value);
-
-    return flowerSymbols[
-        Math.floor(random * flowerSymbols.length)
-    ];
-}
-
-function createTexture(width, height) {
-
-    const image = document.createElement("canvas");
-
-    image.width = Math.ceil(width * RES);
-    image.height = Math.ceil(height * RES);
-
-    const g = image.getContext("2d");
-
-    g.scale(RES, RES);
-
-    return {
-        image,
-        g,
-        width: image.width / RES,
-        height: image.height / RES
-    };
 }
 
 function resizeCanvas() {
@@ -177,117 +107,162 @@ function resizeCanvas() {
     );
 }
 
+// ============================
+// ОТРИСОВКА ГОТОВЫХ ТЕКСТУР
+// ============================
+
+function drawSprite(texture, x, y, width, height) {
+
+    ctx.drawImage(
+        texture.image,
+        texture.sx,
+        texture.sy,
+        texture.cellWidth,
+        texture.cellHeight,
+        x,
+        y,
+        width,
+        height
+    );
+}
 
 // ============================
-// СОЗДАНИЕ ЛЕПЕСТКОВ
+// ЗАГРУЗКА PNG
 // ============================
 
-function renderPetal(
-    g, x, y, width, height,
-    rotation, color, frame
+async function loadSheet(
+    name,
+    cellWidth,
+    cellHeight,
+    count,
+    metadata = {}
 ) {
 
-    g.save();
+    const image = new Image();
 
-    g.translate(x, y);
-    g.rotate(rotation);
+    await new Promise((resolve, reject) => {
 
-    g.beginPath();
+        image.onload = resolve;
 
-    g.moveTo(0, height);
+        image.onerror = () => reject(
+            new Error("Cannot load textures/" + name)
+        );
 
-    g.bezierCurveTo(
-        -width * 0.7, height * 0.65,
-        -width * 1.5, -height * 0.6,
-        -width * 0.5, -height * 0.9
-    );
+        image.src = "textures/" + name;
+    });
 
-    g.quadraticCurveTo(
-        0, -height * 1.25,
-        width * 0.5, -height * 0.9
-    );
-
-    g.bezierCurveTo(
-        width * 1.5, -height * 0.6,
-        width * 0.7, height * 0.65,
-        0, height
-    );
-
-    g.closePath();
-
-    g.fillStyle = "black";
-    g.fill();
-    g.clip();
-
-    const gradient = g.createLinearGradient(
-        0, -height,
-        0, height
-    );
-
-    gradient.addColorStop(0, color);
-    gradient.addColorStop(0.45, color);
-    gradient.addColorStop(1, "#000000");
-
-    g.fillStyle = gradient;
-
-    g.font = "5px monospace";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-
-    const count = Math.round(width * height / 12);
-
-    for (let i = 0; i < count; i++) {
-
-        const angle = i * 2.399963;
-        const distance = Math.sqrt(i / count);
-
-        const px =
-            Math.cos(angle) * distance * width;
-
-        const py =
-            Math.sin(angle) * distance * height;
-
-        g.fillText(
-            getSymbol(i, frame),
-            px,
-            py
+    if (
+        image.naturalWidth !== 4 * cellWidth ||
+        image.naturalHeight !==
+            Math.ceil(count / 4) * cellHeight
+    ) {
+        throw new Error(
+            "Unexpected sprite dimensions: " + name
         );
     }
 
-    g.restore();
+    return Array.from(
+        { length: count },
+        (_, frame) => ({
+            ...metadata,
+            image,
+            cellWidth,
+            cellHeight,
+            sx: (frame % 4) * cellWidth,
+            sy: Math.floor(frame / 4) * cellHeight
+        })
+    );
 }
 
-
 // ============================
-// ГОТОВЫЕ ТЕКСТУРЫ ПИОНОВ
+// ПОДГОТОВКА ТЕКСТУР
 // ============================
 
-function createFlowerTexture(colors, frame) {
+async function prepareTextures() {
 
-    const texture = createTexture(240, 240);
+    resizeCanvas();
 
-    const g = texture.g;
+    const response = await fetch(
+        "textures/metadata.json"
+    );
 
-    g.translate(120, 120);
-
-    for (const petal of petals) {
-
-        const [x, y, w, h, angle, color] = petal;
-
-        renderPetal(
-            g,
-            x,
-            y,
-            w,
-            h,
-            angle,
-            colors[color],
-            frame
-        );
+    if (!response.ok) {
+        throw new Error("Cannot load metadata.json");
     }
 
-    return texture;
+    const metadata = await response.json();
+
+    if (
+        !(metadata.sceneScale > 0) ||
+        metadata.resolution !== 2 ||
+        metadata.leaf.length !== leaves.length ||
+        metadata.stem.length !== flowers.length
+    ) {
+        throw new Error("Invalid texture metadata");
+    }
+
+    exportScale = metadata.sceneScale;
+
+    const loadPlant = t => loadSheet(
+        t.name,
+        t.cellWidth,
+        t.cellHeight,
+        FRAME_COUNT,
+        t
+    );
+
+    [
+        pinkTextures,
+        whiteTextures,
+        messageTextures,
+        leafTextures,
+        stemTextures
+    ] = await Promise.all([
+
+        loadSheet(
+            "pink.png",
+            480,
+            480,
+            FRAME_COUNT
+        ),
+
+        loadSheet(
+            "white.png",
+            480,
+            480,
+            FRAME_COUNT
+        ),
+
+        loadSheet(
+            "message.png",
+            1040,
+            200,
+            16
+        ),
+
+        Promise.all(
+            metadata.leaf.map(loadPlant)
+        ),
+
+        Promise.all(
+            metadata.stem.map(loadPlant)
+        )
+    ]);
+
+    resizeCanvas();
+
+    animationStart = performance.now();
+
+    lastRenderTime = 0;
+
+    ready = true;
+
+    console.log("SPRITES READY: 22 sheets");
 }
+
+// ============================
+// ОТРИСОВКА ПИОНОВ
+// ============================
 
 function drawFlower(
     x, y, size, colors,
@@ -300,7 +275,7 @@ function drawFlower(
         ? pinkTextures
         : whiteTextures;
 
-const texture = textures[frame] || textures[0];
+    const texture = textures[frame];
 
     if (!texture) return;
 
@@ -309,17 +284,19 @@ const texture = textures[frame] || textures[0];
     ctx.save();
 
     ctx.translate(x, y);
+
     ctx.scale(size, size);
 
     ctx.translate(0, 55);
+
     ctx.rotate(tilt);
 
     ctx.scale(spread, spread);
 
     ctx.translate(0, -55);
 
-    ctx.drawImage(
-        texture.image,
+    drawSprite(
+        texture,
         -120,
         -120,
         240,
@@ -329,81 +306,18 @@ const texture = textures[frame] || textures[0];
     ctx.restore();
 }
 
-
 // ============================
-// ГОТОВЫЕ ТЕКСТУРЫ ЛИСТЬЕВ
+// ОТРИСОВКА ЛИСТЬЕВ
 // ============================
 
-function createLeafTexture(leaf, frame) {
-
-    const length = leaf[2] * sceneScale;
-    const width = leaf[3] * sceneScale;
-    const rotation = leaf[4];
-
-    const padding = 24;
-    const originY = width + 24;
-
-    const texture = createTexture(
-        length + padding * 2,
-        originY * 2
-    );
-
-    const g = texture.g;
-
-    g.translate(padding, originY);
-
-    g.font = "bold 5px monospace";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-
-    for (let i = 0; i < 180; i++) {
-
-        const t = stableRandom(
-            i + rotation * 1000
-        );
-
-        const px = t * length;
-
-        const leafWidth =
-            Math.sin(t * Math.PI) * width;
-
-        const py = (
-            stableRandom(
-                i + 500 + rotation * 1000
-            ) * 2 - 1
-        ) * leafWidth
-            - Math.sin(t * Math.PI) * 10;
-
-        const colorIndex = Math.floor(
-            stableRandom(
-                i + 700 + rotation * 1000
-            ) * greenColors.length
-        );
-
-        g.fillStyle = greenColors[colorIndex];
-
-        g.fillText(
-            getSymbol(i + rotation * 1000, frame),
-            px,
-            py
-        );
-    }
-
-    texture.originX = padding;
-    texture.originY = originY;
-
-    return texture;
-}
-
-function drawLeaf(index, x, y, progress, elapsed, frame) {
+function drawLeaf(
+    index, x, y,
+    progress, elapsed, frame
+) {
 
     if (progress <= 0) return;
 
-const texture =
-    leafTextures[index][frame] ||
-    leafTextures[index][0];
-
-if (!texture) return;
+    const texture = leafTextures[index][frame];
 
     const rotation = leaves[index][4];
 
@@ -417,10 +331,15 @@ if (!texture) return;
 
     ctx.rotate(rotation + wind * progress);
 
-    ctx.scale(progress, progress);
+    const ratio = sceneScale / exportScale;
 
-    ctx.drawImage(
-        texture.image,
+    ctx.scale(
+        progress * ratio,
+        progress * ratio
+    );
+
+    drawSprite(
+        texture,
         -texture.originX,
         -texture.originY,
         texture.width,
@@ -430,88 +349,29 @@ if (!texture) return;
     ctx.restore();
 }
 
-
 // ============================
-// ГОТОВЫЕ ТЕКСТУРЫ СТЕБЛЕЙ
+// ОТРИСОВКА СТЕБЛЕЙ
 // ============================
-
-function createStemTexture(flower, frame) {
-
-    const dx = flower.x * sceneScale;
-
-    const dy = (
-        flower.y + 55 * flower.size - 230
-    ) * sceneScale;
-
-    const padding = 24;
-
-    const minX = Math.min(0, dx) - padding;
-    const maxX = Math.max(0, dx) + padding + 15;
-
-    const minY = Math.min(0, dy) - padding;
-    const maxY = Math.max(0, dy) + padding;
-
-    const texture = createTexture(
-        maxX - minX,
-        maxY - minY
-    );
-
-    const g = texture.g;
-
-    g.translate(-minX, -minY);
-
-    g.font = "bold 6px monospace";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-
-    for (let i = 0; i <= 100; i++) {
-
-        const t = i / 100;
-
-        const x = dx * t
-            + Math.sin(t * Math.PI) * 15;
-
-        const y = dy * t;
-
-        g.fillStyle = greenColors[
-            Math.floor(
-                stableRandom(i + 200)
-                * greenColors.length
-            )
-        ];
-
-        g.fillText(
-            getSymbol(i, frame),
-            x,
-            y
-        );
-    }
-
-    texture.minX = minX;
-    texture.minY = minY;
-    texture.dy = dy;
-
-    return texture;
-}
 
 function drawStem(
-    index, x, y, progress, wind, frame
+    index, x, y,
+    progress, wind, frame
 ) {
 
     if (progress <= 0) return;
 
-const texture =
-    stemTextures[index][frame] ||
-    stemTextures[index][0];
-
-if (!texture) return;
+    const texture = stemTextures[index][frame];
 
     ctx.save();
 
     ctx.translate(x, y);
 
+    const ratio = sceneScale / exportScale;
+
+    ctx.scale(ratio, ratio);
+
     const shear = texture.dy !== 0
-        ? wind / texture.dy
+        ? wind / (texture.dy * ratio)
         : 0;
 
     ctx.transform(
@@ -534,8 +394,8 @@ if (!texture) return;
         ctx.clip();
     }
 
-    ctx.drawImage(
-        texture.image,
+    drawSprite(
+        texture,
         texture.minX,
         texture.minY,
         texture.width,
@@ -545,85 +405,9 @@ if (!texture) return;
     ctx.restore();
 }
 
-
 // ============================
 // РУКОПИСНАЯ НАДПИСЬ
 // ============================
-
-const messageCanvas = document.createElement("canvas");
-
-messageCanvas.width = 520;
-messageCanvas.height = 100;
-
-const messageCtx = messageCanvas.getContext("2d");
-
-messageCtx.font =
-    'bold italic 48px "Snell Roundhand", "Apple Chancery", cursive';
-
-messageCtx.textAlign = "center";
-messageCtx.textBaseline = "middle";
-messageCtx.fillStyle = "#ffffff";
-
-messageCtx.fillText(
-    "Good luck on your exam!",
-    260,
-    50,
-    500
-);
-
-const messageData = messageCtx.getImageData(
-    0, 0, 520, 100
-).data;
-
-const messagePixels = [];
-
-for (let py = 0; py < 100; py += 2) {
-
-    for (let px = 0; px < 520; px += 2) {
-
-        const index = (py * 520 + px) * 4;
-
-        if (messageData[index + 3] > 100) {
-
-            messagePixels.push({
-                x: px,
-                y: py
-            });
-        }
-    }
-}
-
-function createMessageTexture(frame) {
-
-    const texture = createTexture(520, 100);
-
-    const g = texture.g;
-
-    g.font = "bold 3px monospace";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-
-    const phase = frame / 16 * Math.PI * 2;
-
-    for (const pixel of messagePixels) {
-
-        const shimmer = Math.sin(
-            phase + pixel.x * 0.035
-        );
-
-        g.fillStyle = shimmer > 0.4
-            ? "#fff0f6"
-            : "#ffb8d2";
-
-        g.fillText(
-            "8",
-            pixel.x,
-            pixel.y
-        );
-    }
-
-    return texture;
-}
 
 function drawMessage(x, y, progress, elapsed) {
 
@@ -633,9 +417,7 @@ function drawMessage(x, y, progress, elapsed) {
         elapsed / (Math.PI * 1000 / 16)
     ) % 16;
 
-    const texture =
-    messageTextures[frame] ||
-    messageTextures[0];
+    const texture = messageTextures[frame];
 
     if (!texture) return;
 
@@ -650,6 +432,7 @@ function drawMessage(x, y, progress, elapsed) {
     ctx.save();
 
     ctx.translate(x, y);
+
     ctx.scale(scale, scale);
 
     ctx.beginPath();
@@ -663,8 +446,8 @@ function drawMessage(x, y, progress, elapsed) {
 
     ctx.clip();
 
-    ctx.drawImage(
-        texture.image,
+    drawSprite(
+        texture,
         -260,
         -50,
         520,
@@ -674,149 +457,8 @@ function drawMessage(x, y, progress, elapsed) {
     ctx.restore();
 }
 
-
 // ============================
-// ПОДГОТОВКА ТЕКСТУР
-// ============================
-
-function nextPaint() {
-
-    return new Promise(resolve => {
-        requestAnimationFrame(resolve);
-    });
-}
-
-
-async function prepareTextures() {
-
-    const version = ++preparationVersion;
-
-    ready = false;
-
-    resizeCanvas();
-
-    pinkTextures = [];
-    whiteTextures = [];
-    messageTextures = [];
-
-    leafTextures = leaves.map(() => []);
-    stemTextures = flowers.map(() => []);
-
-    flowerTouches.clear();
-    flowerHitAreas.length = 0;
-
-    ctx.clearRect(
-        0, 0,
-        sceneWidth, sceneHeight
-    );
-
-    // 1. Подготавливаем первые текстуры стеблей
-
-    for (let i = 0; i < flowers.length; i++) {
-
-        if (version !== preparationVersion) return;
-
-        stemTextures[i][0] =
-            createStemTexture(flowers[i], 0);
-    }
-
-    // 2. Подготавливаем первую текстуру надписи
-
-    messageTextures[0] = createMessageTexture(0);
-
-    // 3. Запускаем анимацию
-
-    animationStart = performance.now();
-
-    lastRenderTime = 0;
-
-    ready = true;
-
-    await nextPaint();
-
-    // 4. Подготавливаем первые текстуры листьев
-
-    for (let i = 0; i < leaves.length; i++) {
-
-        if (version !== preparationVersion) return;
-
-        leafTextures[i][0] =
-            createLeafTexture(leaves[i], 0);
-
-        await nextPaint();
-    }
-
-    // 5. Подготавливаем первые текстуры цветов
-
-    if (version !== preparationVersion) return;
-
-    pinkTextures[0] =
-        createFlowerTexture(pinkColors, 0);
-
-    await nextPaint();
-
-    if (version !== preparationVersion) return;
-
-    whiteTextures[0] =
-        createFlowerTexture(whiteColors, 0);
-
-    await nextPaint();
-
-    // 6. Постепенно создаём остальные кадры
-
-    for (let frame = 1; frame < FRAME_COUNT; frame++) {
-
-        for (let i = 0; i < flowers.length; i++) {
-
-            if (version !== preparationVersion) return;
-
-            stemTextures[i][frame] =
-                createStemTexture(flowers[i], frame);
-        }
-
-        await nextPaint();
-
-        for (let i = 0; i < leaves.length; i++) {
-
-            if (version !== preparationVersion) return;
-
-            leafTextures[i][frame] =
-                createLeafTexture(leaves[i], frame);
-        }
-
-        await nextPaint();
-
-        if (version !== preparationVersion) return;
-
-        pinkTextures[frame] =
-            createFlowerTexture(pinkColors, frame);
-
-        await nextPaint();
-
-        if (version !== preparationVersion) return;
-
-        whiteTextures[frame] =
-            createFlowerTexture(whiteColors, frame);
-
-        await nextPaint();
-    }
-
-    // 7. Остальные кадры надписи
-
-    for (let frame = 1; frame < 16; frame++) {
-
-        if (version !== preparationVersion) return;
-
-        messageTextures[frame] =
-            createMessageTexture(frame);
-
-        await nextPaint();
-    }
-}
-
-
-// ============================
-// ОТРИСОВКА БУКЕТА
+// ОСНОВНАЯ АНИМАЦИЯ БУКЕТА
 // ============================
 
 function drawBouquet(now) {
@@ -826,12 +468,16 @@ function drawBouquet(now) {
     flowerHitAreas.length = 0;
 
     ctx.clearRect(
-        0, 0,
+        0,
+        0,
         sceneWidth,
         sceneHeight
     );
 
-    const elapsed = now - animationStart;
+    const elapsed = Math.max(
+        0,
+        now - animationStart
+    );
 
     const frame = Math.max(
         0,
@@ -866,6 +512,8 @@ function drawBouquet(now) {
         elapsed / 4000
     );
 
+    // Надпись
+
     drawMessage(
         centerX,
         centerY + 275 * scale,
@@ -873,8 +521,7 @@ function drawBouquet(now) {
         elapsed
     );
 
-
-    // Стебли
+    // Рост стеблей
 
     flowers.forEach((flower, index) => {
 
@@ -894,8 +541,7 @@ function drawBouquet(now) {
 
     if (stemProgress < 1) return;
 
-
-    // Листья
+    // Рост листьев
 
     leaves.forEach((leaf, index) => {
 
@@ -921,7 +567,6 @@ function drawBouquet(now) {
 
     if (flowerProgress <= 0) return;
 
-
     // Распускание пионов
 
     const bloom = Math.sin(
@@ -939,7 +584,6 @@ function drawBouquet(now) {
         if (growth <= 0) return;
 
         let size = flower.size * scale * growth;
-
 
         // Реакция на прикосновение
 
@@ -962,8 +606,7 @@ function drawBouquet(now) {
             }
         }
 
-
-        // Покачивание цветов
+        // Плавное покачивание
 
         const wind = Math.sin(
             elapsed / 1400 + index * 0.35
@@ -1005,7 +648,6 @@ function drawBouquet(now) {
     });
 }
 
-
 // ============================
 // ИНТЕРАКТИВНОСТЬ
 // ============================
@@ -1019,7 +661,11 @@ canvas.addEventListener("pointerdown", event => {
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
 
-    for (let i = flowerHitAreas.length - 1; i >= 0; i--) {
+    for (
+        let i = flowerHitAreas.length - 1;
+        i >= 0;
+        i--
+    ) {
 
         const flower = flowerHitAreas[i];
 
@@ -1040,9 +686,8 @@ canvas.addEventListener("pointerdown", event => {
     }
 });
 
-
 // ============================
-// ЗАПУСК АНИМАЦИИ
+// ОПТИМИЗАЦИЯ FPS
 // ============================
 
 function animate(now) {
@@ -1069,24 +714,44 @@ function animate(now) {
     requestAnimationFrame(animate);
 }
 
-let resizeTimer;
+// ============================
+// АДАПТАЦИЯ ПОД ЭКРАН
+// ============================
 
 window.addEventListener("resize", () => {
 
-    clearTimeout(resizeTimer);
-
-    resizeTimer = setTimeout(() => {
-
-        if (
-            canvas.clientWidth !== sceneWidth ||
-            canvas.clientHeight !== sceneHeight
-        ) {
-            prepareTextures();
-        }
-
-    }, 250);
+    if (
+        canvas.clientWidth !== sceneWidth ||
+        canvas.clientHeight !== sceneHeight
+    ) {
+        resizeCanvas();
+    }
 });
 
-prepareTextures();
+// ============================
+// ЗАПУСК
+// ============================
+
+prepareTextures().catch(error => {
+
+    console.error(error);
+
+    const notice = document.createElement("div");
+
+    notice.textContent =
+        "Unable to load bouquet. Please refresh.";
+
+    notice.style.cssText =
+        "position:fixed;" +
+        "inset:0;" +
+        "display:grid;" +
+        "place-items:center;" +
+        "color:white;" +
+        "background:black;" +
+        "text-align:center;" +
+        "padding:20px;";
+
+    document.body.appendChild(notice);
+});
 
 requestAnimationFrame(animate);
